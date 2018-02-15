@@ -6,14 +6,18 @@ I transcribed some of the notes I made while working on the JWT proof of concept
 ## Core Components
 
 ### AuthenticationManager
-`AuthenticationManager` is the main strategy interface for authentication. It declares a single method:  
-`Authentication authenticate(Authentication authentication) throws AuthenticationException`  
+`AuthenticationManager` is the main strategy interface for authentication. It declares a single method:
+`Authentication authenticate(Authentication authentication) throws AuthenticationException`
 with three possible outcomes:
 1. If the input represents a valid principal, return an `Authentication`
 2. If the input does NOT represent a valid principal, throw an `AuthenticationException`
 3. Return null if it can't decide
 
 >Principal: The application or user that is trying to log into the application
+
+### ProviderManager
+
+`AuthenticationManager` is commonly implemented by a `ProviderManager` which delegates to a chain of `AuthenticationProvider`. Each provider overrides `boolean supports(Class<?> c)` where it defines the `Authentication` types it supports. For example, you may configure one `AuthenticationProvider` to handle authentication with username and password and another to handle tokens.
 
 ### SecurityContextHolder/SecurityContext
 `SecurityContextHolder` is "the most fundamental object". Stores details of the present security context of the application, including details of the principal currently using the application. `SecurityContextHolder` is available to all methods in the current thread.
@@ -30,7 +34,7 @@ Spring security exists as a single filter in this chain. More specifically, it e
 
 ### FilterChainProxy
 
-The `DelegatingFilterProxy` delegates to a `FilterChainProxy` which lives within the spring container. `FilterChainProxy` contains a list of filter chains which correspond to ant matchers for the requested uri. You manually configure these matchers in your application. Be advised that FilterChainProxy will only match one filter chain, so it is important to order your matchers by specificity with the most specific matchers placed first.
+The `DelegatingFilterProxy` delegates to a `FilterChainProxy` which lives within the spring container. `FilterChainProxy` contains a list of filter chains which correspond ant matchers for the requested uri. You manually configure these matchers in your application. Be advised that FilterChainProxy will only match one filter chain, so it is important to order your matchers by specificity with the most specific matchers placed first.
 
 >Note: Standard filter lifecycle methods are not invoked on filter chain filters. Instead, use the app context lifecycle interface.
 
@@ -55,14 +59,14 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.core.context.SecurityContextHolder;
 public class CustomAuthenticationFilter extends UsernamePasswordAuthenticationFilter {
 
-    @Autowired
+	@Autowired
     private AuthenticationManager authManager;
 
     @Override
     public Authentication attemptAuthentication(HttpServletRequest req, HttpServletResponse res)
     		throws AuthenticationException {
-        // Extract username and password from the request with Jackson's ObjectMapper
-        // Assume UserEntity is defined elsewhere. Perhaps this is a JPA entity.
+        // Extract username and password from the request
+        // Assume user entity is defined elsewhere. Perhaps this is a JPA entity.
         UserEntity user = new ObjectMapper().readValue(req.getInputStream(), UserEntity.class);
 
         return authManager.authenticate(
@@ -72,9 +76,9 @@ public class CustomAuthenticationFilter extends UsernamePasswordAuthenticationFi
             )
         )
 
-    @Override
+	@Override
     protected void successfulAuthentication(HttpServletRequest request,
-    					    HttpServletResponse response,
+    										HttpServletResponse response,
                                             FilterChain chain, Authentication authResult)
                                             throws IOException, ServletException {
 		SecurityContextHolder.getContext().setAuthentication(authResult);
